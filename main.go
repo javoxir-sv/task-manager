@@ -8,6 +8,9 @@ import (
 func main() {
 	tasks := Tasks{}
 
+	// create a new storage
+	storage := NewStorage[Tasks]("tasks.json")
+
 	task := Task{}
 	task.Id = len(tasks) + 1
 	task.Description = "Buy milk, drink some"
@@ -31,4 +34,7 @@ func main() {
 	tasks.list()
 	fmt.Println(len(tasks))
 
+	// save
+	storage.Save(tasks)
+	fmt.Println("Saved to the tasks.json")
 }
