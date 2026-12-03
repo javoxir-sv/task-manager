@@ -1,14 +1,18 @@
 package main
 
-import ()
+import (
+	"time"
+)
 
 func main() {
-	todos := Todos{}
-	storage := NewStorage[Todos]("todos.json")
-	storage.Read(&todos)
+	tasks := Tasks{}
+	task := Task{}
+	task.Id = len(tasks) + 1
+	task.Description = "Buy milk"
+	task.Completed = false
+	task.CreatedAt = time.Now()
+	task.Stashed = false
 
-	cmfFlags := NewCmdFlags()
-	cmfFlags.Execute(&todos)
-
-	storage.Save(todos)
+	tasks.add(task)
+	tasks.list()
 }

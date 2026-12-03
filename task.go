@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"strconv"
 	"time"
@@ -10,88 +9,103 @@ import (
 	"github.com/aquasecurity/table"
 )
 
-type Todo struct {
+type Task struct {
+	Id          int
+	Due         *time.Time
 	Description string
 	Completed   bool
 	CreatedAt   time.Time
 	CompletedAt *time.Time
+	Stashed     bool
 }
 
-type Todos []Todo
+type Tasks []Task
 
-func (todos *Todos) add(desc string) {
-	todo := Todo{
-		Description: desc,
-		Completed:   false,
-		CompletedAt: nil,
-		CreatedAt:   time.Now(),
-	}
-
-	*todos = append(*todos, todo)
-}
-
-func (todos *Todos) validateIndex(index int) error {
-	if index < 0 || index >= len(*todos) {
-		err := errors.New("indvalid index")
-		fmt.Println(err.Error())
-		return err
+func (tasks *Tasks) validFormat(task Task) error {
+	if task.Description == "" {
+		return errors.New("Error: Empty description is invalid for creating a task.")
 	}
 	return nil
 }
 
-func (todos *Todos) delete(index int) error {
-	t := *todos
-	if err := t.validateIndex(index); err != nil {
+func (tasks *Tasks) add(task Task) error {
+	if err := tasks.validFormat(task); err != nil {
 		return err
 	}
-	*todos = append(t[:index], t[index+1:]...)
+	*tasks = append(*tasks, task)
 	return nil
 }
 
-func (todos *Todos) done(index int) error {
-	t := *todos
-	if err := t.validateIndex(index); err != nil {
-		return err
+func (tasks Tasks) exists(index int) error {
+	for _, task := range tasks {
+		if task.Id == index {
+			return nil
+		}
 	}
+	return errors.New("Error: Task doesn't exist in the database.")
+}
 
-	isCompleted := t[index].Completed
-
-	if !isCompleted {
-		completionTime := time.Now()
-		t[index].CompletedAt = &completionTime
+func (tasks *Tasks) delete(index int) error {
+	t := *tasks
+	for i, task := range t {
+		if task.Id == index {
+			t = append(t[:i], t[i+1:]...)
+			return nil
+		} else {
+			return errors.New("Error: Task doesn't exist in the database.")
+		}
 	}
-	t[index].Completed = !isCompleted
-
 	return nil
 }
 
-func (todos *Todos) edit(index int, desc string) error {
-	t := *todos
-	if err := t.validateIndex(index); err != nil {
+func (tasks *Tasks) modify(task Task) error {
+	if err := tasks.exists(task.Id); err != nil {
 		return err
 	}
-
-	t[index].Description = desc
+	if err := tasks.validFormat(task); err != nil {
+		return err
+	}
+	t := *tasks
+	for i, taskLP := range t {
+		if taskLP.Id == task.Id {
+			t[i].Description = task.Description
+			t[i].Due = task.Due
+			return nil
+		}
+	}
 	return nil
 }
 
-func (todos *Todos) print() {
+func (tasks *Tasks) done(index int) error {
+	if err := tasks.exists(index); err != nil {
+		return err
+	}
+	t := *tasks
+	for i, task := range t {
+		if task.Id == index {
+			now := time.Now()
+			t[i].Completed = true
+			t[i].Stashed = true
+			t[i].CompletedAt = &now
+			return nil
+		}
+	}
+	return nil
+}
+
+func (tasks Tasks) list() {
 	table := table.New(os.Stdout)
 	table.SetRowLines(false)
-	table.SetHeaders("#", "Description", "Completed", "Created At", "Completed At")
+	table.SetHeaders("ID", "Due", "Description")
 
-	for index, t := range *todos {
-		completed := "❌"
-		completedAt := ""
-
-		if t.Completed {
-			completed = "✅"
-			if t.CompletedAt != nil {
-				completedAt = t.CompletedAt.Format(time.RFC1123)
+	for _, task := range tasks {
+		if !task.Completed {
+			dueStr := ""
+			if task.Due != nil {
+				dueStr = task.Due.Format(time.RFC1123)
 			}
+			table.AddRow(strconv.Itoa(task.Id), dueStr, task.Description)
 		}
-
-		table.AddRow(strconv.Itoa(index), t.Description, completed, t.CreatedAt.Format(time.RFC1123), completedAt)
 	}
 
 	table.Render()
