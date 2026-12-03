@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"time"
 
@@ -46,10 +47,9 @@ func (tasks Tasks) exists(index int) error {
 }
 
 func (tasks *Tasks) delete(index int) error {
-	t := *tasks
-	for i, task := range t {
+	for i, task := range *tasks {
 		if task.Id == index {
-			t = append(t[:i], t[i+1:]...)
+			*tasks = slices.Delete(*tasks, i, i+1)
 			return nil
 		} else {
 			return errors.New("Error: Task doesn't exist in the database.")
