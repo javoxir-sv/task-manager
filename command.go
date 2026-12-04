@@ -65,6 +65,6 @@ func (cf *CmdFlags) Execute(tasks *Tasks) {
 	case cf.Done != -1:
 		tasks.done(cf.Done)
 	default:
-		fmt.Println("Invalid command.")
+		tasks.list()
 	}
 }
