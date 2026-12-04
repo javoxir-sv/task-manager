@@ -9,11 +9,12 @@ import (
 )
 
 type CmdFlags struct {
-	Add    string
-	Modify string
-	Delete int
-	Done   int
-	List   bool
+	Add     string
+	Modify  string
+	Delete  int
+	Done    int
+	List    bool
+	Stashed bool
 }
 
 func NewCmdFlags() *CmdFlags {
@@ -23,6 +24,7 @@ func NewCmdFlags() *CmdFlags {
 	flag.IntVar(&cf.Delete, "delete", -1, "Delete a task")
 	flag.IntVar(&cf.Done, "done", -1, "Finish a task")
 	flag.BoolVar(&cf.List, "list", false, "List all the tasks")
+	flag.BoolVar(&cf.Stashed, "stashed", false, "List all the stashed, deleted, finished tasks")
 
 	flag.Parse()
 	return &cf
@@ -56,6 +58,8 @@ func (cf *CmdFlags) Execute(tasks *Tasks) {
 			}
 		}
 
+	case cf.Stashed:
+		tasks.stashed()
 	case cf.Delete != -1:
 		tasks.delete(cf.Delete)
 	case cf.Done != -1:

@@ -110,3 +110,20 @@ func (tasks Tasks) list() {
 
 	table.Render()
 }
+
+func (tasks Tasks) stashed() {
+	table := table.New(os.Stdout)
+	table.SetRowLines(false)
+	table.SetHeaders("ID", "Completed At", "Description")
+
+	for _, task := range tasks {
+		if task.Completed {
+			completedAtStr := ""
+			if task.CompletedAt != nil {
+				completedAtStr = task.CompletedAt.Format(time.RFC1123)
+			}
+			table.AddRow(strconv.Itoa(task.Id), completedAtStr, task.Description)
+		}
+	}
+	table.Render()
+}
