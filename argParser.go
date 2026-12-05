@@ -8,8 +8,8 @@ import (
 )
 
 type ArgContext struct {
-	Argument string // e.g.: project | due
-	Value    any    // e.g.: project_name | tomorrow
+	Name  string // e.g.: project | due
+	Value any    // e.g.: project_name | tomorrow
 }
 
 type RestContext []ArgContext
@@ -37,8 +37,8 @@ func extractArguments(context []string) (RestContext, string) {
 			}
 
 			arguments = append(arguments, ArgContext{
-				Argument: argument,
-				Value:    parsedValue,
+				Name:  argument,
+				Value: parsedValue,
 			})
 		} else {
 			if description != "" {
@@ -50,11 +50,11 @@ func extractArguments(context []string) (RestContext, string) {
 	return arguments, description
 }
 
-func getFlags() FullContext {
+func getFlags(tasks Tasks) FullContext {
 	// check arguments
 	args := os.Args[1:]
 	if len(args) == 0 {
-		fmt.Println("usage: <command> [arguments]\nPass some arguments.")
+		tasks.list()
 		os.Exit(1)
 	}
 
