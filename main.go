@@ -1,12 +1,21 @@
 package main
 
+import (
+	"fmt"
+)
+
 func main() {
 	tasks := Tasks{}
 	storage := NewStorage[Tasks]("tasks.json")
 
-	storage.Read(&tasks)
-	cmdFlags := NewCmdFlags()
-	cmdFlags.Execute(&tasks)
+	argumentsss := getFlags()
+	fmt.Printf("Action=%s \nDesc=%q \nID=%d \nArgs=%+v\n",
+		argumentsss.Action,
+		argumentsss.Description,
+		argumentsss.TaskId,
+		argumentsss.Arguments,
+	)
 
+	storage.Read(&tasks)
 	storage.Save(tasks)
 }
