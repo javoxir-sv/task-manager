@@ -1,21 +1,24 @@
 package main
 
-import (
-	"fmt"
-)
+import ()
 
 func main() {
 	tasks := Tasks{}
+
+	// creating a storage and reading the saved tasks
 	storage := NewStorage[Tasks]("tasks.json")
+	if err := storage.Read(&tasks); err != nil {
+		panic(err)
+	}
 
-	argumentsss := getFlags()
-	fmt.Printf("Action=%s \nDesc=%q \nID=%d \nArgs=%+v\n",
-		argumentsss.Action,
-		argumentsss.Description,
-		argumentsss.TaskId,
-		argumentsss.Arguments,
-	)
+	// getting the arguments
+	arguments := getFlags()
 
-	storage.Read(&tasks)
+	// do the action from the arguments
+	if err := tasks.Taskify(arguments); err != nil {
+		panic(err)
+	}
+
+	// save the results
 	storage.Save(tasks)
 }
