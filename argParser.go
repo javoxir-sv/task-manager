@@ -50,26 +50,35 @@ func extractArguments(context []string) (RestContext, string) {
 	return arguments, description
 }
 
-func getFlags(tasks Tasks) FullContext {
-	// check arguments
+func getFlags() FullContext {
+	// check if arguments are passed
 	args := os.Args[1:]
-	if len(args) == 0 {
-		tasks.list()
-		os.Exit(1)
-	}
 
 	// getting the key actions
 	var action string = ""
 	var taskId string = "-1"
 	var rest_context []string
-
+	// I think this one's not copying
 	rest_context = args
+
+	if len(args) == 0 {
+		action = "list"
+		context := FullContext{
+			Action: action,
+		}
+		return context
+
+	}
+	if args[0] == "list" {
+		action = "list"
+		rest_context = args[1:]
+	}
 	if args[0] == "add" {
 		action = "add"
 		rest_context = args[1:]
 	}
-	if args[0] == "list" {
-		action = "list"
+	if args[0] == "stashed" {
+		action = "stashed"
 		rest_context = args[1:]
 	} else {
 		for i := 0; i < 2 && i < len(args); i++ {
@@ -78,7 +87,7 @@ func getFlags(tasks Tasks) FullContext {
 			case "modify", "delete", "done":
 				if len(args) < 2 {
 					fmt.Println("Not enough arguments were given.")
-					os.Exit(1)
+					os.Exit(1) // do smth with errors
 				}
 				action = word
 				if i == 0 {
