@@ -159,11 +159,10 @@ func (tasks *Tasks) done(context FullContext) error {
 			t[i].Completed = true
 			t[i].CompletedAt = &now
 			t[i].Stashed = true
-		} else {
-			return fmt.Errorf("Task: %v doesn't exist.", taskId)
+			return nil
 		}
 	}
-	return nil
+	return fmt.Errorf("Task: %v doesn't exist.", taskId)
 }
 
 // -- TODO: List task fileds depending on the existence of their values
@@ -220,7 +219,7 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 	case "modify":
 		tasks.modify(context)
 	case "done":
-		tasks.del(context)
+		tasks.done(context)
 	case "delete":
 		tasks.del(context)
 	default:
