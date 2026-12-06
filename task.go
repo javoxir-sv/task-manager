@@ -93,6 +93,8 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 					panic(err)
 				}
 				goDue = currentTime.AddDate(0, 0, days).Format("2006-01-02")
+			case due == "":
+				goDue = ""
 			default:
 				panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
 			}
