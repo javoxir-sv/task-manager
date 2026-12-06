@@ -2,13 +2,13 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/aquasecurity/table"
+	"github.com/fatih/color"
+	"github.com/rodaine/table"
 )
 
 type Task struct {
@@ -19,7 +19,7 @@ type Task struct {
 	CreatedAt   time.Time
 	CompletedAt *time.Time
 	Stashed     bool
-	Notes       string
+	Note        string
 	Project     string
 	ModifiedAt  string
 	Priority    string
@@ -72,9 +72,9 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 				panic("Priority: Invalid value, has to be one of those: [L]ow | [M]edium | [H]igh")
 			}
 
-		case "notes":
-			notes := value.(string)
-			task.Notes = notes
+		case "note":
+			note := value.(string)
+			task.Note = note
 
 		case "due":
 			due := value.(string)
@@ -167,46 +167,80 @@ func (tasks *Tasks) done(context FullContext) error {
 
 // -- TODO: List task fileds depending on the existence of their values
 func (tasks Tasks) list() {
-	table := table.New(os.Stdout)
-	table.SetRowLines(false)
-	table.SetHeaders("ID", "Due", "Description", "Stashed")
+	// create a table
+	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
+	columnFmt := color.New(color.FgYellow).SprintfFunc()
+
+	headers := []any{"ID", "Age"}
+	var has_project bool
+	var has_due bool
+	var has_note bool
+	var has_tags bool
 
 	for _, task := range tasks {
-		if !task.Completed {
-			dueStr := ""
-			if task.Due != "" {
-				dueStr = task.Due
-			}
-			table.AddRow(strconv.Itoa(task.Id), dueStr, task.Description, fmt.Sprint(task.Stashed))
+		if task.Project != "" {
+			has_project = true
+		}
+		if task.Due != "" {
+			has_due = true
+		}
+		if task.Note != "" {
+			has_note = true
+		}
+		if len(task.Tags) != 0 {
+			has_tags = true
 		}
 	}
 
-	table.Render()
+	if has_project {
+		headers = append(headers, "Project")
+	}
+	if has_due {
+		headers = append(headers, "Due")
+	}
+	if has_note {
+		headers = append(headers, "Note")
+	}
+	if has_tags {
+		headers = append(headers, "Tags")
+	}
+	headers = append(headers, "Description", "Urg")
+
+	// add headers
+	tbl := table.New(headers...)
+	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+
+	for _, task := range tasks {
+		var values []any
+		values = append(values, task.Id, "age")
+		if has_project {
+			values = append(values, task.Project)
+		}
+		if has_due {
+			values = append(values, task.Due)
+		}
+		if has_note {
+			values = append(values, task.Note)
+		}
+		if has_tags {
+			values = append(values, task.Tags)
+		}
+		values = append(values, task.Description, "urg")
+
+		// finally, sum them up
+		if len(values) != len(headers) {
+			panic("Headers or Values are more than one another, check task.go:list()")
+		}
+		tbl.AddRow(values...)
+	}
+	tbl.Print()
 }
 
 func (tasks Tasks) stashed() {
-	table := table.New(os.Stdout)
-	table.SetRowLines(false)
-	table.SetHeaders("ID", "Completed At", "Description")
-
-	for _, task := range tasks {
-		if task.Completed {
-			completedAtStr := ""
-			if task.CompletedAt != nil {
-				completedAtStr = task.CompletedAt.Format(time.RFC1123)
-			}
-			table.AddRow(strconv.Itoa(task.Id), completedAtStr, task.Description)
-		}
-	}
-	table.Render()
+	// for the Tasks archive
+	// prints finished, deleted, stashed tasks
 }
 
-// len(tasks) counts all the tasks, including finished/stashed/deleted tasks
-
-// REPORT:
-// These methods are working on some tasks but not wotking on the others.
-// The last time worked on a task that had Due, but didn't work on a task without Due date.
-// Just now the opposite happened, my first task i added worked which had no Due, the second didn't work
 func (tasks *Tasks) Taskify(context FullContext) error {
 	action := context.Action
 	switch action {
@@ -222,8 +256,6 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 		tasks.done(context)
 	case "delete":
 		tasks.del(context)
-	default:
-		// search for the task
 	}
 	return nil
 }
