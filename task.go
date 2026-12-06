@@ -200,11 +200,11 @@ func (tasks Tasks) list() {
 	if has_due {
 		headers = append(headers, "Due")
 	}
-	if has_note {
-		headers = append(headers, "Note")
-	}
 	if has_tags {
 		headers = append(headers, "Tags")
+	}
+	if has_note {
+		headers = append(headers, "Note")
 	}
 	headers = append(headers, "Description", "Urg")
 
@@ -221,11 +221,11 @@ func (tasks Tasks) list() {
 		if has_due {
 			values = append(values, task.Due)
 		}
-		if has_note {
-			values = append(values, task.Note)
-		}
 		if has_tags {
 			values = append(values, strings.Join(task.Tags, ","))
+		}
+		if has_note {
+			values = append(values, task.Note)
 		}
 		values = append(values, task.Description, "urg")
 
