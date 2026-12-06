@@ -225,7 +225,7 @@ func (tasks Tasks) list() {
 			values = append(values, task.Note)
 		}
 		if has_tags {
-			values = append(values, task.Tags)
+			values = append(values, strings.Join(task.Tags, ","))
 		}
 		values = append(values, task.Description, "urg")
 
