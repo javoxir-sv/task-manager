@@ -29,12 +29,9 @@ type Task struct {
 	// Wait        *time.Time // -- TODO
 }
 
-// -- TODO: Save the deleted finished tasks in the archive
-// type TasksArchive []Task
-
 type Tasks []Task
 
-// yeah, I couldn't come up with good variable name
+// yes, I couldn't come up with good variable name
 func formatExquistely(d time.Duration) string {
 	switch {
 	case d < 60*time.Second:
@@ -172,7 +169,6 @@ func (tasks *Tasks) del(context FullContext) error {
 	return nil
 }
 
-// something wrong here, only forks for the task with id 1
 func (tasks *Tasks) modify(context FullContext) error {
 	t := *tasks
 	taskId := context.TaskId
@@ -190,7 +186,6 @@ func (tasks *Tasks) modify(context FullContext) error {
 	return fmt.Errorf("Task: %v doesn't exist.", taskId)
 }
 
-// not working for now / using del instead
 func (tasks *Tasks) done(context FullContext) error {
 	t := *tasks
 	taskId := context.TaskId
@@ -206,9 +201,7 @@ func (tasks *Tasks) done(context FullContext) error {
 	return fmt.Errorf("Task: %v doesn't exist.", taskId)
 }
 
-// -- TODO: List task fileds depending on the existence of their values
 func (tasks Tasks) list() {
-	// create a table
 	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
 	columnFmt := color.New(color.FgYellow).SprintfFunc()
 
@@ -247,7 +240,6 @@ func (tasks Tasks) list() {
 	}
 	headers = append(headers, "Description", "Urg")
 
-	// add headers
 	tbl := table.New(headers...)
 	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
 
@@ -274,18 +266,12 @@ func (tasks Tasks) list() {
 		}
 		values = append(values, task.Description, "urg")
 
-		// finally, sum them up
 		if len(values) != len(headers) {
 			panic("Headers or Values are more than one another, check task.go:list()")
 		}
 		tbl.AddRow(values...)
 	}
 	tbl.Print()
-}
-
-func (tasks Tasks) stashed() {
-	// for the Tasks archive
-	// prints finished, deleted, stashed tasks
 }
 
 func (tasks *Tasks) Taskify(context FullContext) error {
@@ -295,8 +281,6 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 		tasks.add(context)
 	case "list":
 		tasks.list()
-	case "stashed":
-		tasks.stashed()
 	case "modify":
 		tasks.modify(context)
 	case "done":

@@ -35,7 +35,6 @@ func extractArguments(context []string) (RestContext, string) {
 			if argument == "tags" {
 				parsedValue = strings.Split(value, ",")
 			}
-
 			arguments = append(arguments, ArgContext{
 				Name:  argument,
 				Value: parsedValue,
@@ -51,14 +50,11 @@ func extractArguments(context []string) (RestContext, string) {
 }
 
 func getFlags() FullContext {
-	// check if arguments are passed
 	args := os.Args[1:]
 
-	// getting the key actions
 	var action string = ""
 	var taskId string = "-1"
 	var rest_context []string
-	// I think this one's not copying
 	rest_context = args
 
 	if len(args) == 0 {
@@ -87,7 +83,7 @@ func getFlags() FullContext {
 			case "modify", "delete", "done":
 				if len(args) < 2 {
 					fmt.Println("Not enough arguments were given.")
-					os.Exit(1) // do smth with errors
+					os.Exit(1)
 				}
 				action = word
 				if i == 0 {

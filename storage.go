@@ -11,7 +11,6 @@ type Storage[T any] struct {
 }
 
 func NewStorage[T any](filename string) *Storage[T] {
-	//err := os.WriteFile(j=)
 	return &Storage[T]{FileName: filename}
 }
 
