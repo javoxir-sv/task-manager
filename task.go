@@ -12,8 +12,9 @@ import (
 )
 
 type Task struct {
-	Id          int
-	Due         string
+	Id int
+	// Due         string
+	Due         *time.Time
 	Description string
 	Completed   bool
 	CreatedAt   time.Time
@@ -46,6 +47,13 @@ func formatExquistely(d time.Duration) string {
 		days := int(d / (24 * time.Hour))
 		return fmt.Sprintf("%dd", days)
 	}
+}
+
+func DueExists(d *time.Time) bool {
+	if d != nil {
+		return true
+	}
+	return false
 }
 
 func IsValidDate(value string) bool {
@@ -93,27 +101,28 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 
 		case "due":
 			due := value.(string)
-			currentTime := time.Now()
-			var goDue string
+			now := time.Now()
+			startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+			var actualDue time.Time
 			switch {
 			case due == "today":
-				goDue = currentTime.Format("2006-01-02")
+				actualDue = startOfToday.AddDate(0, 0, 1)
 			case due == "tomorrow":
-				goDue = currentTime.AddDate(0, 0, 1).Format("2006-01-02")
+				actualDue = startOfToday.AddDate(0, 0, 2)
 			case IsValidDate(due):
-				goDue = due
+				actualDue, _ = time.Parse("2006-01-02", due)
 			case IsValidDays(due):
 				days, err := ParseDays(due)
 				if err != nil {
 					panic(err)
 				}
-				goDue = currentTime.AddDate(0, 0, days).Format("2006-01-02")
+				actualDue = startOfToday.AddDate(0, 0, days+1)
 			case due == "":
-				goDue = ""
+				task.Due = nil
 			default:
 				panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
 			}
-			task.Due = goDue
+			task.Due = &actualDue
 
 		case "tags":
 			tags := value.([]string)
@@ -213,7 +222,7 @@ func (tasks Tasks) list() {
 		if task.Project != "" {
 			has_project = true
 		}
-		if task.Due != "" {
+		if task.Due != nil {
 			has_due = true
 		}
 		if task.Note != "" {
@@ -250,7 +259,12 @@ func (tasks Tasks) list() {
 			values = append(values, task.Project)
 		}
 		if has_due {
-			values = append(values, task.Due)
+			if DueExists(task.Due) {
+				till := formatExquistely(time.Until(*task.Due))
+				values = append(values, till)
+			} else {
+				values = append(values, "")
+			}
 		}
 		if has_tags {
 			values = append(values, strings.Join(task.Tags, ","))
