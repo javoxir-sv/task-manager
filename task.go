@@ -108,8 +108,22 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 	return task
 }
 
+func (tasks *Tasks) assignId() int {
+	var occupiedIds []int
+	for _, currTask := range *tasks {
+		occupiedIds = append(occupiedIds, currTask.Id)
+	}
+	slices.Sort(occupiedIds)
+	for i, currId := range occupiedIds {
+		if i+1 != currId {
+			return i + 1
+		}
+	}
+	return len(occupiedIds) + 1
+}
+
 func (tasks *Tasks) add(context FullContext) error {
-	taskId := len(*tasks) + 1
+	taskId := tasks.assignId()
 	description := context.Description
 	arguments := context.Arguments
 	task := Task{
