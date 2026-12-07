@@ -33,6 +33,21 @@ type Task struct {
 
 type Tasks []Task
 
+// yeah, I couldn't come up with good variable name
+func formatExquistely(d time.Duration) string {
+	switch {
+	case d < 60*time.Second:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		days := int(d / (24 * time.Hour))
+		return fmt.Sprintf("%dd", days)
+	}
+}
+
 func IsValidDate(value string) bool {
 	_, err := time.Parse("2006-01-02", value)
 	return err == nil
@@ -129,6 +144,7 @@ func (tasks *Tasks) add(context FullContext) error {
 	task := Task{
 		Id:          taskId,
 		Description: description,
+		CreatedAt:   time.Now(),
 	}
 	task = tasks.UpdateTask(task, arguments)
 	*tasks = append(*tasks, task)
@@ -228,7 +244,8 @@ func (tasks Tasks) list() {
 
 	for _, task := range tasks {
 		var values []any
-		values = append(values, task.Id, "age")
+		age := formatExquistely(time.Since(task.CreatedAt))
+		values = append(values, task.Id, age)
 		if has_project {
 			values = append(values, task.Project)
 		}
