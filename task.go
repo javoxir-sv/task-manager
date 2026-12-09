@@ -94,6 +94,7 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 		case "due":
 			due := value.(string)
 			now := time.Now()
+			empty := false
 			startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 			var actualDue time.Time
 			switch {
@@ -110,11 +111,16 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 				}
 				actualDue = startOfToday.AddDate(0, 0, days+1)
 			case due == "":
-				task.Due = nil
+				empty = true
 			default:
 				panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
 			}
-			task.Due = &actualDue
+
+			if empty {
+				task.Due = nil
+			} else {
+				task.Due = &actualDue
+			}
 
 		case "tags":
 			tags := value.([]string)
