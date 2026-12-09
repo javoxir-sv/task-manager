@@ -186,16 +186,17 @@ func (tasks *Tasks) del(context FullContext) error {
 func (tasks *Tasks) modify(context FullContext) error {
 	t := *tasks
 	taskId := context.TaskId
-	for i, currentTask := range t {
-		if currentTask.Id == taskId {
-			if context.Description != "" {
-				t[i].Description = context.Description
-			}
-			if len(context.Arguments) != 0 {
-				t[i] = t.UpdateTask(t[i], context.Arguments)
-			}
-			return nil
+	idx := slices.IndexFunc(*tasks, func(t Task) bool {
+		return t.Id == taskId
+	})
+	if idx != -1 {
+		if context.Description != "" {
+			t[idx].Description = context.Description
 		}
+		if len(context.Arguments) != 0 {
+			t[idx] = t.UpdateTask(t[idx], context.Arguments)
+		}
+		return nil
 	}
 	return fmt.Errorf("Task: %v doesn't exist.", taskId)
 }
