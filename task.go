@@ -310,8 +310,6 @@ func (tasks Tasks) list() {
 		}
 		values = append(values, task.Description, "urg")
 
-		fmt.Println("Headers:", headers)
-		fmt.Println("Values:", values)
 		if len(values) != len(headers) {
 			panic("Headers or Values are more than one another, check task.go:list()")
 		}
