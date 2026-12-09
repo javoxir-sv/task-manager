@@ -26,6 +26,8 @@ type Task struct {
 	Priority    string
 	Tags        []string
 	Urgency     *float32
+	StartedAt   *time.Time
+
 	// Wait        *time.Time // -- TODO
 }
 
@@ -44,13 +46,6 @@ func formatExquistely(d time.Duration) string {
 		days := int(d / (24 * time.Hour))
 		return fmt.Sprintf("%dd", days)
 	}
-}
-
-func DueExists(d *time.Time) bool {
-	if d != nil {
-		return true
-	}
-	return false
 }
 
 func IsValidDate(value string) bool {
@@ -224,13 +219,16 @@ func (tasks Tasks) list() {
 	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
 	columnFmt := color.New(color.FgYellow).SprintfFunc()
 
-	headers := []any{"ID", "Age"}
-	var has_project bool
-	var has_due bool
-	var has_note bool
-	var has_tags bool
+	has_started := false
+	has_project := false
+	has_due := false
+	has_note := false
+	has_tags := false
 
 	for _, task := range tasks {
+		if task.StartedAt != nil {
+			has_started = true
+		}
 		if task.Project != "" {
 			has_project = true
 		}
@@ -245,6 +243,12 @@ func (tasks Tasks) list() {
 		}
 	}
 
+	// Forming the header
+	headers := []any{"ID"}
+	if has_started {
+		headers = append(headers, "Active")
+	}
+	headers = append(headers, "Age")
 	if has_project {
 		headers = append(headers, "Project")
 	}
@@ -262,15 +266,29 @@ func (tasks Tasks) list() {
 	tbl := table.New(headers...)
 	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
 
+	// Creating rows for each task
 	for _, task := range tasks {
+
 		var values []any
+		values = append(values, task.Id)
+
+		if has_started {
+			if task.StartedAt != nil {
+				startedSince := formatExquistely(time.Since(*task.StartedAt))
+				values = append(values, startedSince)
+			} else {
+				values = append(values, "")
+			}
+		}
+
 		age := formatExquistely(time.Since(task.CreatedAt))
-		values = append(values, task.Id, age)
+		values = append(values, age)
+
 		if has_project {
 			values = append(values, task.Project)
 		}
 		if has_due {
-			if DueExists(task.Due) {
+			if task.Due != nil {
 				till := formatExquistely(time.Until(*task.Due))
 				values = append(values, till)
 			} else {
@@ -285,6 +303,8 @@ func (tasks Tasks) list() {
 		}
 		values = append(values, task.Description, "urg")
 
+		fmt.Println("Headers:", headers)
+		fmt.Println("Values:", values)
 		if len(values) != len(headers) {
 			panic("Headers or Values are more than one another, check task.go:list()")
 		}
@@ -305,6 +325,30 @@ func (tasks Tasks) list() {
 
 }
 
+func (tasks *Tasks) start(context FullContext) error {
+	t := *tasks
+	taskId := context.TaskId
+
+	idx := slices.IndexFunc(*tasks, func(t Task) bool {
+		return t.Id == taskId
+	})
+	if idx == -1 {
+		fmt.Printf("Task: %v doesn't exist.", taskId)
+		os.Exit(1)
+	}
+
+	if context.Action == "start" {
+		now := time.Now()
+		t[idx].StartedAt = &now
+		fmt.Println("Task", t[idx].Id, "started.")
+		return nil
+	}
+
+	t[idx].StartedAt = nil
+	fmt.Println("Task", t[idx].Id, "stopped.")
+	return nil
+}
+
 func (tasks *Tasks) Taskify(context FullContext) error {
 	action := context.Action
 	switch action {
@@ -316,6 +360,10 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 		tasks.modify(context)
 	case "done":
 		tasks.done(context)
+	case "start":
+		tasks.start(context)
+	case "stop":
+		tasks.start(context)
 	case "delete":
 		tasks.del(context)
 	}

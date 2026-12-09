@@ -80,7 +80,7 @@ func getFlags() FullContext {
 		for i := 0; i < 2 && i < len(args); i++ {
 			word := args[i]
 			switch word {
-			case "modify", "delete", "done":
+			case "modify", "delete", "done", "start", "stop":
 				if len(args) < 2 {
 					fmt.Println("Not enough arguments were given.")
 					os.Exit(1)
