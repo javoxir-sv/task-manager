@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,8 +13,7 @@ import (
 )
 
 type Task struct {
-	Id int
-	// Due         string
+	Id          int
 	Due         *time.Time
 	Description string
 	Completed   bool
@@ -158,13 +158,32 @@ func (tasks *Tasks) add(context FullContext) error {
 }
 
 func (tasks *Tasks) del(context FullContext) error {
-	before := len(*tasks)
 	taskId := context.TaskId
+
+	idx := slices.IndexFunc(*tasks, func(t Task) bool {
+		return t.Id == taskId
+	})
+	if idx == -1 {
+		fmt.Printf("Task: %v doesn't exist.", taskId)
+		os.Exit(1)
+	}
+
+	task := (*tasks)[idx]
+
+	var str string
+	fmt.Printf("Delete task %+v '%s'? (yes/no) ", context.TaskId, task.Description)
+	fmt.Scan(&str)
+	if !strings.Contains("yesYES", str) {
+		return nil
+	}
+
+	before := len(*tasks)
 	*tasks = slices.DeleteFunc(*tasks, func(t Task) bool {
 		return t.Id == taskId
 	})
 	if len(*tasks) == before {
-		return fmt.Errorf("Task: %v doesn't exist.", taskId)
+		fmt.Printf("Task: %v doesn't exist.", taskId)
+		os.Exit(1)
 	}
 	return nil
 }
