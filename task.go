@@ -271,7 +271,19 @@ func (tasks Tasks) list() {
 		}
 		tbl.AddRow(values...)
 	}
+
 	tbl.Print()
+	count_tasks := len(tasks)
+	if count_tasks == 1 {
+		fmt.Println("\n", "1 task")
+	}
+	if count_tasks > 1 {
+		fmt.Println("\n", len(tasks), "tasks")
+	}
+	if count_tasks == 0 {
+		fmt.Println("No tasks available.")
+	}
+
 }
 
 func (tasks *Tasks) Taskify(context FullContext) error {
