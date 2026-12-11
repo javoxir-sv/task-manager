@@ -33,7 +33,7 @@ type Task struct {
 
 type Tasks []Task
 
-// yes, I couldn't come up with good variable name
+// yes, I couldn't come up with another variable name
 func formatExquistely(d time.Duration) string {
 	switch {
 	case d < 60*time.Second:
@@ -131,8 +131,14 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 }
 
 func (tasks *Tasks) assignId() int {
+	var tasksToCount Tasks
+	for _, task := range *tasks {
+		if !task.Stashed {
+			tasksToCount = append(tasksToCount, task)
+		}
+	}
 	var occupiedIds []int
-	for _, currTask := range *tasks {
+	for _, currTask := range tasksToCount {
 		occupiedIds = append(occupiedIds, currTask.Id)
 	}
 	slices.Sort(occupiedIds)
@@ -208,6 +214,8 @@ func (tasks *Tasks) modify(context FullContext) error {
 }
 
 func (tasks *Tasks) done(context FullContext) error {
+	fmt.Println(context.TaskId)
+	fmt.Println(context.Action)
 	t := *tasks
 	taskId := context.TaskId
 	for i, currentTask := range t {
@@ -222,7 +230,7 @@ func (tasks *Tasks) done(context FullContext) error {
 	return fmt.Errorf("Task: %v doesn't exist.", taskId)
 }
 
-func (tasks Tasks) list() {
+func (tasks Tasks) list(tasksToList Tasks) {
 	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
 	columnFmt := color.New(color.FgYellow).SprintfFunc()
 
@@ -232,7 +240,7 @@ func (tasks Tasks) list() {
 	has_note := false
 	has_tags := false
 
-	for _, task := range tasks {
+	for _, task := range tasksToList {
 		if task.StartedAt != nil {
 			has_started = true
 		}
@@ -274,7 +282,7 @@ func (tasks Tasks) list() {
 	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
 
 	// Creating rows for each task
-	for _, task := range tasks {
+	for _, task := range tasksToList {
 
 		var values []any
 		values = append(values, task.Id)
@@ -317,17 +325,90 @@ func (tasks Tasks) list() {
 	}
 
 	tbl.Print()
-	count_tasks := len(tasks)
+	count_tasks := len(tasksToList)
 	if count_tasks == 1 {
 		fmt.Println("\n", "1 task")
 	}
 	if count_tasks > 1 {
-		fmt.Println("\n", len(tasks), "tasks")
+		fmt.Println("\n", len(tasksToList), "tasks")
 	}
 	if count_tasks == 0 {
 		fmt.Println("No tasks available.")
 	}
 
+}
+
+func (tasks *Tasks) query(context FullContext) error {
+	var t Tasks
+	for _, task := range *tasks {
+		if !task.Stashed {
+			t = append(t, task)
+		}
+	}
+	// create a temporary task for comapring with saved tasks
+	description := context.Description
+	arguments := context.Arguments
+	dummyTask := Task{Description: description}
+	dummyTask = tasks.UpdateTask(dummyTask, arguments)
+
+	var tasksToList []Task
+	var contenders []int
+	var contenderTasks []Task
+
+	for i, task := range t {
+		taskDescription := strings.Split(task.Description, " ")
+		for word := range strings.SplitSeq(dummyTask.Description, " ") {
+			if slices.ContainsFunc(taskDescription, func(w string) bool {
+				w = strings.ToLower(w)
+				word = strings.ToLower(word)
+				return w == word
+			}) {
+				contenders = append(contenders, i)
+			}
+		}
+	}
+
+	slices.Sort(contenders)
+	contenders = slices.Compact(contenders)
+
+	if len(contenders) != 0 || dummyTask.Description == "" {
+		for _, idx := range contenders {
+			contenderTasks = append(contenderTasks, t[idx])
+		}
+	} else {
+		contenderTasks = t
+	}
+
+	for _, task := range contenderTasks {
+		if task.Project != "" {
+			if task.Project == dummyTask.Project {
+				tasksToList = append(tasksToList, task)
+			}
+		}
+		if task.Due != nil {
+			taskDue := formatExquistely(time.Until(*task.Due))
+
+			queryDue := ""
+			if dummyTask.Due != nil {
+				queryDue = formatExquistely(time.Until(*dummyTask.Due))
+			}
+			if taskDue == queryDue {
+				tasksToList = append(tasksToList, task)
+			}
+		}
+		if task.Note != "" {
+			if task.Note == dummyTask.Note {
+				tasksToList = append(tasksToList, task)
+			}
+		}
+	}
+
+	if len(tasksToList) == 0 {
+		tasks.list(contenderTasks)
+	} else {
+		tasks.list(tasksToList)
+	}
+	return nil
 }
 
 func (tasks *Tasks) start(context FullContext) error {
@@ -360,7 +441,13 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 	case "add":
 		tasks.add(context)
 	case "list":
-		tasks.list()
+		var tasksToList Tasks
+		for _, task := range *tasks {
+			if !task.Stashed {
+				tasksToList = append(tasksToList, task)
+			}
+		}
+		tasks.list(tasksToList)
 	case "modify":
 		tasks.modify(context)
 	case "done":
@@ -369,6 +456,8 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 		tasks.start(context)
 	case "stop":
 		tasks.start(context)
+	case "query":
+		tasks.query(context)
 	case "delete":
 		tasks.del(context)
 	}
