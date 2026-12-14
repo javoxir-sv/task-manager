@@ -34,7 +34,12 @@ type Task struct {
 type Tasks []Task
 
 // yes, I couldn't come up with another variable name
-func formatExquistely(d time.Duration) string {
+func formatExquisitely(d time.Duration) string {
+	isNegative := false
+	if d < 0 {
+		isNegative = true
+	}
+	d = d.Abs()
 	switch {
 	case d < 60*time.Second:
 		return fmt.Sprintf("%ds", int(d.Seconds()))
@@ -44,6 +49,9 @@ func formatExquistely(d time.Duration) string {
 		return fmt.Sprintf("%dh", int(d.Hours()))
 	default:
 		days := int(d / (24 * time.Hour))
+		if isNegative {
+			return fmt.Sprintf("-%dd", days)
+		}
 		return fmt.Sprintf("%dd", days)
 	}
 }
@@ -289,14 +297,14 @@ func (tasks Tasks) list(tasksToList Tasks) {
 
 		if has_started {
 			if task.StartedAt != nil {
-				startedSince := formatExquistely(time.Since(*task.StartedAt))
+				startedSince := formatExquisitely(time.Since(*task.StartedAt))
 				values = append(values, startedSince)
 			} else {
 				values = append(values, "")
 			}
 		}
 
-		age := formatExquistely(time.Since(task.CreatedAt))
+		age := formatExquisitely(time.Since(task.CreatedAt))
 		values = append(values, age)
 
 		if has_project {
@@ -304,7 +312,7 @@ func (tasks Tasks) list(tasksToList Tasks) {
 		}
 		if has_due {
 			if task.Due != nil {
-				till := formatExquistely(time.Until(*task.Due))
+				till := formatExquisitely(time.Until(*task.Due))
 				values = append(values, till)
 			} else {
 				values = append(values, "")
@@ -400,11 +408,11 @@ func (tasks *Tasks) query(context FullContext) error {
 	var dueFilter []Task
 	for _, task := range projectFilter {
 		if task.Due != nil {
-			taskDue := formatExquistely(time.Until(*task.Due))
+			taskDue := formatExquisitely(time.Until(*task.Due))
 
 			queryDue := ""
 			if dummyTask.Due != nil {
-				queryDue = formatExquistely(time.Until(*dummyTask.Due))
+				queryDue = formatExquisitely(time.Until(*dummyTask.Due))
 			}
 			if taskDue == queryDue {
 				dueFilter = append(dueFilter, task)
