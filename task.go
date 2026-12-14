@@ -345,46 +345,60 @@ func (tasks *Tasks) query(context FullContext) error {
 			t = append(t, task)
 		}
 	}
-	// create a temporary task for comapring with saved tasks
+	// temporary task for comparison
 	description := context.Description
 	arguments := context.Arguments
 	dummyTask := Task{Description: description}
 	dummyTask = tasks.UpdateTask(dummyTask, arguments)
 
-	var tasksToList []Task
 	var contenders []int
 	var contenderTasks []Task
 
-	for i, task := range t {
-		taskDescription := strings.Split(task.Description, " ")
-		for word := range strings.SplitSeq(dummyTask.Description, " ") {
-			if slices.ContainsFunc(taskDescription, func(w string) bool {
-				w = strings.ToLower(w)
-				word = strings.ToLower(word)
-				return w == word
-			}) {
-				contenders = append(contenders, i)
+	if dummyTask.Description != "" {
+		for i, task := range t {
+			taskDescription := strings.Split(task.Description, " ")
+			for word := range strings.SplitSeq(dummyTask.Description, " ") {
+				if slices.ContainsFunc(taskDescription, func(w string) bool {
+					w = strings.ToLower(w)
+					word = strings.ToLower(word)
+					return w == word
+				}) {
+					contenders = append(contenders, i)
+				}
 			}
+		}
+	} else {
+		for i := range t {
+			contenders = append(contenders, i)
 		}
 	}
 
+	// sort and remove duplicate indices
 	slices.Sort(contenders)
 	contenders = slices.Compact(contenders)
 
-	if len(contenders) != 0 || dummyTask.Description == "" {
-		for _, idx := range contenders {
-			contenderTasks = append(contenderTasks, t[idx])
-		}
-	} else {
-		contenderTasks = t
+	for _, idx := range contenders {
+		contenderTasks = append(contenderTasks, t[idx])
 	}
 
+	// project
+	var projectFilter []Task
 	for _, task := range contenderTasks {
 		if task.Project != "" {
 			if task.Project == dummyTask.Project {
-				tasksToList = append(tasksToList, task)
+				projectFilter = append(projectFilter, task)
 			}
 		}
+	}
+	if len(projectFilter) == 0 {
+		for i := range contenderTasks {
+			projectFilter = append(projectFilter, contenderTasks[i])
+		}
+	}
+
+	// due
+	var dueFilter []Task
+	for _, task := range projectFilter {
 		if task.Due != nil {
 			taskDue := formatExquistely(time.Until(*task.Due))
 
@@ -393,21 +407,33 @@ func (tasks *Tasks) query(context FullContext) error {
 				queryDue = formatExquistely(time.Until(*dummyTask.Due))
 			}
 			if taskDue == queryDue {
-				tasksToList = append(tasksToList, task)
+				dueFilter = append(dueFilter, task)
 			}
 		}
+	}
+	if len(dueFilter) == 0 {
+		for i := range projectFilter {
+			dueFilter = append(dueFilter, projectFilter[i])
+		}
+	}
+
+	// note
+	var noteFilter []Task
+	for _, task := range dueFilter {
 		if task.Note != "" {
 			if task.Note == dummyTask.Note {
-				tasksToList = append(tasksToList, task)
+				noteFilter = append(noteFilter, task)
 			}
 		}
 	}
 
-	if len(tasksToList) == 0 {
-		tasks.list(contenderTasks)
-	} else {
-		tasks.list(tasksToList)
+	if len(noteFilter) == 0 {
+		for i := range dueFilter {
+			noteFilter = append(noteFilter, dueFilter[i])
+		}
 	}
+
+	tasks.list(noteFilter)
 	return nil
 }
 
