@@ -70,6 +70,10 @@ func getFlags() FullContext {
 		action = "list"
 		rest_context = args[1:]
 	}
+	if args[0] == "archive" {
+		action = "archive"
+		rest_context = args[1:]
+	}
 	if args[0] == "add" {
 		action = "add"
 		rest_context = args[1:]
@@ -95,7 +99,7 @@ func getFlags() FullContext {
 				break
 			}
 		}
-		actions := []string{"list", "add", "modify", "delete", "done", "start", "stop"}
+		actions := []string{"list", "archive", "add", "modify", "delete", "done", "start", "stop"}
 		if !slices.Contains(actions, action) {
 			action = "query"
 			rest_context = args

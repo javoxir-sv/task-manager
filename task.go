@@ -482,6 +482,14 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 			}
 		}
 		tasks.list(tasksToList)
+	case "archive":
+		var tasksToList Tasks
+		for _, task := range *tasks {
+			if task.Stashed {
+				tasksToList = append(tasksToList, task)
+			}
+		}
+		tasks.list(tasksToList)
 	case "modify":
 		tasks.modify(context)
 	case "done":
