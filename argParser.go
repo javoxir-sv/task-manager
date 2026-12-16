@@ -16,10 +16,11 @@ type ArgContext struct {
 type RestContext []ArgContext
 
 type FullContext struct {
-	Action      string
-	Description string
-	TaskId      int
-	Arguments   RestContext
+	Action       string
+	Description  string
+	TaskId       int
+	FilterModify ArgContext
+	Arguments    RestContext
 }
 
 func extractArguments(context []string) (RestContext, string) {
@@ -53,8 +54,9 @@ func extractArguments(context []string) (RestContext, string) {
 func getFlags() FullContext {
 	args := os.Args[1:]
 
-	var action string = ""
-	var taskId string = "-1"
+	action := ""
+	taskId := -1
+	var filterArgs RestContext
 	var rest_context []string
 	rest_context = args
 
@@ -88,9 +90,21 @@ func getFlags() FullContext {
 				}
 				action = word
 				if i == 0 {
-					taskId = args[1]
+					id, err := strconv.Atoi(args[1])
+					if err != nil {
+						filterArgs, _ = extractArguments([]string{args[1]})
+						taskId = -2
+					} else {
+						taskId = id
+					}
 				} else {
-					taskId = args[0]
+					id, err := strconv.Atoi(args[0])
+					if err != nil {
+						filterArgs, _ = extractArguments([]string{args[0]})
+						taskId = -2
+					} else {
+						taskId = id
+					}
 				}
 				rest_context = args[2:]
 			}
@@ -109,16 +123,19 @@ func getFlags() FullContext {
 	// extracting the rest of the arguments
 	arguments, description := extractArguments(rest_context)
 
-	id, err := strconv.Atoi(taskId)
-	if err != nil {
-		panic(err)
+	// taskId is int at this point
+
+	var filterModify ArgContext
+	if taskId == -2 {
+		filterModify = filterArgs[0]
 	}
 
 	fullcontext := FullContext{
-		Action:      action,
-		Description: description,
-		TaskId:      id,
-		Arguments:   arguments,
+		Action:       action,
+		Description:  description,
+		TaskId:       taskId,
+		FilterModify: filterModify,
+		Arguments:    arguments,
 	}
 	return fullcontext
 }

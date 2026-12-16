@@ -76,6 +76,32 @@ func ParseDays(value string) (int, error) {
 	return strconv.Atoi(strings.TrimSuffix(value, "d"))
 }
 
+func formatDue(due string) (bool, time.Time) {
+	now := time.Now()
+	empty := false
+	startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	var actualDue time.Time
+	switch {
+	case due == "today":
+		actualDue = startOfToday.AddDate(0, 0, 1)
+	case due == "tomorrow":
+		actualDue = startOfToday.AddDate(0, 0, 2)
+	case IsValidDate(due):
+		actualDue, _ = time.Parse("2006-01-02", due)
+	case IsValidDays(due):
+		days, err := ParseDays(due)
+		if err != nil {
+			panic(err)
+		}
+		actualDue = startOfToday.AddDate(0, 0, days+1)
+	case due == "":
+		empty = true
+	default:
+		panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
+	}
+	return empty, actualDue
+}
+
 func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 	for _, arg := range arguments {
 		name := arg.Name
@@ -206,6 +232,55 @@ func (tasks *Tasks) del(context FullContext) error {
 func (tasks *Tasks) modify(context FullContext) error {
 	t := *tasks
 	taskId := context.TaskId
+
+	var tasksToModify []int
+	if taskId == -2 {
+		filterName := context.FilterModify.Name
+		filterVal := context.FilterModify.Value
+
+		for idx, task := range t {
+			switch filterName {
+			case "project":
+				if task.Project == filterVal {
+					tasksToModify = append(tasksToModify, idx)
+				}
+
+			case "due":
+				empty, actualDue := formatDue(fmt.Sprint(filterVal))
+				if empty {
+					panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
+				}
+
+				dueValue := formatExquisitely(time.Until(actualDue))
+
+				var taskTil string
+				if task.Due != nil {
+					taskTil = formatExquisitely(time.Until(*task.Due))
+				}
+				if taskTil == dueValue {
+					tasksToModify = append(tasksToModify, idx)
+				}
+
+			case "note":
+				if task.Note == filterVal {
+					tasksToModify = append(tasksToModify, idx)
+				}
+			}
+		}
+	}
+
+	if taskId == -2 && len(tasksToModify) != 0 {
+		for _, idx := range tasksToModify {
+			if context.Description != "" {
+				t[idx].Description = context.Description
+			}
+			if len(context.Arguments) != 0 {
+				t[idx] = t.UpdateTask(t[idx], context.Arguments)
+			}
+		}
+		return nil
+	}
+
 	idx := slices.IndexFunc(*tasks, func(t Task) bool {
 		return t.Id == taskId
 	})
