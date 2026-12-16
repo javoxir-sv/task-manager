@@ -126,30 +126,7 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 			task.Note = note
 
 		case "due":
-			due := value.(string)
-			now := time.Now()
-			empty := false
-			startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-			var actualDue time.Time
-			switch {
-			case due == "today":
-				actualDue = startOfToday.AddDate(0, 0, 1)
-			case due == "tomorrow":
-				actualDue = startOfToday.AddDate(0, 0, 2)
-			case IsValidDate(due):
-				actualDue, _ = time.Parse("2006-01-02", due)
-			case IsValidDays(due):
-				days, err := ParseDays(due)
-				if err != nil {
-					panic(err)
-				}
-				actualDue = startOfToday.AddDate(0, 0, days+1)
-			case due == "":
-				empty = true
-			default:
-				panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
-			}
-
+			empty, actualDue := formatDue(value.(string))
 			if empty {
 				task.Due = nil
 			} else {
