@@ -151,6 +151,8 @@ func (tasks Tasks) UpdateTask(task Task, arguments RestContext) (Task, error) {
 		case "tags":
 			tags := value.([]string)
 			task.Tags = tags
+		default:
+			return Task{}, fmt.Errorf("argument '%s' doesnt exist.", name)
 		}
 	}
 	return task, nil
@@ -265,7 +267,12 @@ func (tasks *Tasks) modify(context FullContext) error {
 				if task.Note == filterVal {
 					tasksToModify = append(tasksToModify, idx)
 				}
+			default:
+				return fmt.Errorf("argument '%s' doesnt exist.", filterName)
 			}
+		}
+		if len(tasksToModify) == 0 {
+			return fmt.Errorf("tasks not found")
 		}
 	}
 
@@ -590,7 +597,7 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 	case "delete":
 		err = tasks.del(context)
 	default:
-		return fmt.Errorf("an unrecognized action.")
+		return fmt.Errorf("an unrecognized action")
 	}
 	return err
 }

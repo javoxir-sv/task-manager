@@ -51,7 +51,7 @@ func extractArguments(context []string) (RestContext, string) {
 	return arguments, description
 }
 
-func getFlags() FullContext {
+func getFlags() (FullContext, error) {
 	args := os.Args[1:]
 
 	action := ""
@@ -65,7 +65,7 @@ func getFlags() FullContext {
 		context := FullContext{
 			Action: action,
 		}
-		return context
+		return context, nil
 
 	}
 	if args[0] == "list" {
@@ -85,14 +85,16 @@ func getFlags() FullContext {
 			switch word {
 			case "modify", "delete", "done", "start", "stop":
 				if len(args) < 2 {
-					fmt.Println("Not enough arguments were given.")
-					os.Exit(1)
+					return FullContext{}, fmt.Errorf("not enough arguments were given.")
 				}
 				action = word
 				if i == 0 {
 					id, err := strconv.Atoi(args[1])
 					if err != nil {
 						filterArgs, _ = extractArguments([]string{args[1]})
+						if len(filterArgs) == 0 {
+							return FullContext{}, fmt.Errorf("please pass valid argument values")
+						}
 						taskId = -2
 					} else {
 						taskId = id
@@ -101,6 +103,9 @@ func getFlags() FullContext {
 					id, err := strconv.Atoi(args[0])
 					if err != nil {
 						filterArgs, _ = extractArguments([]string{args[0]})
+						if len(filterArgs) == 0 {
+							return FullContext{}, fmt.Errorf("please pass valid argument values")
+						}
 						taskId = -2
 					} else {
 						taskId = id
@@ -110,7 +115,7 @@ func getFlags() FullContext {
 			}
 
 			if action != "" {
-				break
+				break // why?
 			}
 		}
 		actions := []string{"list", "archive", "add", "modify", "delete", "done", "start", "stop"}
@@ -135,5 +140,5 @@ func getFlags() FullContext {
 		FilterModify: filterModify,
 		Arguments:    arguments,
 	}
-	return fullcontext
+	return fullcontext, nil
 }

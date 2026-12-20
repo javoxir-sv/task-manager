@@ -16,7 +16,11 @@ func main() {
 	}
 
 	// getting the arguments
-	arguments := getFlags()
+	arguments, err := getFlags()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error occurred: %v\n", err)
+		os.Exit(1)
+	}
 
 	// do the action from the arguments
 	if err := tasks.Taskify(arguments); err != nil {
