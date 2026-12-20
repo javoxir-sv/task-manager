@@ -123,8 +123,6 @@ func getFlags() FullContext {
 	// extracting the rest of the arguments
 	arguments, description := extractArguments(rest_context)
 
-	// taskId is int at this point
-
 	var filterModify ArgContext
 	if taskId == -2 {
 		filterModify = filterArgs[0]

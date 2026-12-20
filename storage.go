@@ -34,8 +34,5 @@ func (s Storage[T]) Read(data *T) error {
 		}
 		return err
 	}
-	if len(fileData) == 0 {
-		return nil
-	}
 	return json.Unmarshal(fileData, data)
 }

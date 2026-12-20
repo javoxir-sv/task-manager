@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -76,7 +75,7 @@ func ParseDays(value string) (int, error) {
 	return strconv.Atoi(strings.TrimSuffix(value, "d"))
 }
 
-func formatDue(due string) (bool, time.Time) {
+func formatDue(due string) (bool, *time.Time, error) {
 	now := time.Now()
 	empty := false
 	startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -91,46 +90,62 @@ func formatDue(due string) (bool, time.Time) {
 	case IsValidDays(due):
 		days, err := ParseDays(due)
 		if err != nil {
-			panic(err)
+			return false, nil, err
 		}
 		actualDue = startOfToday.AddDate(0, 0, days+1)
 	case due == "":
 		empty = true
 	default:
-		panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
+		return false, nil, fmt.Errorf("due: please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
 	}
-	return empty, actualDue
+	return empty, &actualDue, nil
 }
 
-func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
+func (tasks Tasks) UpdateTask(task Task, arguments RestContext) (Task, error) {
 	for _, arg := range arguments {
 		name := arg.Name
 		value := arg.Value
 
 		switch name {
 		case "project":
-			project := value.(string)
+			project, ok := value.(string)
+			if !ok {
+				return Task{}, fmt.Errorf("value is expected to be a string.")
+			}
 			task.Project = project
 
 		case "priority":
-			priority := value.(string)
+			priority, ok := value.(string)
+			if !ok {
+				return Task{}, fmt.Errorf("value is expected to be a string.")
+			}
 			levels := []string{"L", "M", "H"}
 			if slices.Contains(levels, priority) {
 				task.Priority = priority
 			} else {
-				panic("Priority: Invalid value, has to be one of those: [L]ow | [M]edium | [H]igh")
+				return Task{}, fmt.Errorf("priority: invalid value, has to be one of those: [L]ow | [M]edium | [H]igh")
 			}
 
 		case "note":
-			note := value.(string)
+			note, ok := value.(string)
+			if !ok {
+				return Task{}, fmt.Errorf("value is expected to be a string.")
+			}
 			task.Note = note
 
 		case "due":
-			empty, actualDue := formatDue(value.(string))
+			s, ok := value.(string)
+			if !ok {
+				return Task{}, fmt.Errorf("value is expected to be a string.")
+			}
+			empty, actualDue, err := formatDue(s)
+			if err != nil {
+				return Task{}, err
+			}
 			if empty {
 				task.Due = nil
 			} else {
-				task.Due = &actualDue
+				task.Due = actualDue
 			}
 
 		case "tags":
@@ -138,7 +153,7 @@ func (tasks *Tasks) UpdateTask(task Task, arguments RestContext) Task {
 			task.Tags = tags
 		}
 	}
-	return task
+	return task, nil
 }
 
 func (tasks *Tasks) assignId() int {
@@ -170,7 +185,11 @@ func (tasks *Tasks) add(context FullContext) error {
 		Description: description,
 		CreatedAt:   time.Now(),
 	}
-	task = tasks.UpdateTask(task, arguments)
+	var err error
+	task, err = tasks.UpdateTask(task, arguments)
+	if err != nil {
+		return err
+	}
 	*tasks = append(*tasks, task)
 	return nil
 }
@@ -182,15 +201,17 @@ func (tasks *Tasks) del(context FullContext) error {
 		return t.Id == taskId
 	})
 	if idx == -1 {
-		fmt.Printf("Task: %v doesn't exist.", taskId)
-		os.Exit(1)
+		return fmt.Errorf("task %v doesn't exist.", taskId)
 	}
 
 	task := (*tasks)[idx]
 
 	var str string
 	fmt.Printf("Delete task %+v '%s'? (yes/no) ", context.TaskId, task.Description)
-	fmt.Scan(&str)
+	_, err := fmt.Scan(&str)
+	if err != nil {
+		return err
+	}
 	if !strings.Contains("yesYES", str) {
 		return nil
 	}
@@ -200,8 +221,7 @@ func (tasks *Tasks) del(context FullContext) error {
 		return t.Id == taskId
 	})
 	if len(*tasks) == before {
-		fmt.Printf("Task: %v doesn't exist.", taskId)
-		os.Exit(1)
+		return fmt.Errorf("task %v doesn't exist.", taskId)
 	}
 	return nil
 }
@@ -223,12 +243,15 @@ func (tasks *Tasks) modify(context FullContext) error {
 				}
 
 			case "due":
-				empty, actualDue := formatDue(fmt.Sprint(filterVal))
+				empty, actualDue, err := formatDue(fmt.Sprint(filterVal))
+				if err != nil {
+					return err
+				}
 				if empty {
-					panic("Due: Please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
+					return fmt.Errorf("due: please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
 				}
 
-				dueValue := formatExquisitely(time.Until(actualDue))
+				dueValue := formatExquisitely(time.Until(*actualDue))
 
 				var taskTil string
 				if task.Due != nil {
@@ -252,7 +275,11 @@ func (tasks *Tasks) modify(context FullContext) error {
 				t[idx].Description = context.Description
 			}
 			if len(context.Arguments) != 0 {
-				t[idx] = t.UpdateTask(t[idx], context.Arguments)
+				var err error
+				t[idx], err = t.UpdateTask(t[idx], context.Arguments)
+				if err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -266,11 +293,15 @@ func (tasks *Tasks) modify(context FullContext) error {
 			t[idx].Description = context.Description
 		}
 		if len(context.Arguments) != 0 {
-			t[idx] = t.UpdateTask(t[idx], context.Arguments)
+			var err error
+			t[idx], err = t.UpdateTask(t[idx], context.Arguments)
+			if err != nil {
+				return err
+			}
 		}
 		return nil
 	}
-	return fmt.Errorf("Task: %v doesn't exist.", taskId)
+	return fmt.Errorf("task %v doesn't exist.", taskId)
 }
 
 func (tasks *Tasks) done(context FullContext) error {
@@ -287,10 +318,10 @@ func (tasks *Tasks) done(context FullContext) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("Task: %v doesn't exist.", taskId)
+	return fmt.Errorf("task %v doesn't exist.", taskId)
 }
 
-func (tasks Tasks) list(tasksToList Tasks) {
+func (tasks Tasks) list(tasksToList Tasks) error {
 	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
 	columnFmt := color.New(color.FgYellow).SprintfFunc()
 
@@ -379,7 +410,7 @@ func (tasks Tasks) list(tasksToList Tasks) {
 		values = append(values, task.Description, "urg")
 
 		if len(values) != len(headers) {
-			panic("Headers or Values are more than one another, check task.go:list()")
+			return fmt.Errorf("headers or values are more than one another, check task.go:list()")
 		}
 		tbl.AddRow(values...)
 	}
@@ -395,6 +426,7 @@ func (tasks Tasks) list(tasksToList Tasks) {
 	if count_tasks == 0 {
 		fmt.Println("No tasks available.")
 	}
+	return nil
 
 }
 
@@ -405,11 +437,15 @@ func (tasks *Tasks) query(context FullContext) error {
 			t = append(t, task)
 		}
 	}
-	// temporary task for comparison
+	// sample task for comparison
 	description := context.Description
 	arguments := context.Arguments
 	dummyTask := Task{Description: description}
-	dummyTask = tasks.UpdateTask(dummyTask, arguments)
+	var err error
+	dummyTask, err = tasks.UpdateTask(dummyTask, arguments)
+	if err != nil {
+		return err
+	}
 
 	var contenders []int
 	var contenderTasks []Task
@@ -493,8 +529,7 @@ func (tasks *Tasks) query(context FullContext) error {
 		}
 	}
 
-	tasks.list(noteFilter)
-	return nil
+	return tasks.list(noteFilter)
 }
 
 func (tasks *Tasks) start(context FullContext) error {
@@ -505,8 +540,7 @@ func (tasks *Tasks) start(context FullContext) error {
 		return t.Id == taskId
 	})
 	if idx == -1 {
-		fmt.Printf("Task: %v doesn't exist.", taskId)
-		os.Exit(1)
+		return fmt.Errorf("task %v doesn't exist.", taskId)
 	}
 
 	if context.Action == "start" {
@@ -523,9 +557,10 @@ func (tasks *Tasks) start(context FullContext) error {
 
 func (tasks *Tasks) Taskify(context FullContext) error {
 	action := context.Action
+	var err error
 	switch action {
 	case "add":
-		tasks.add(context)
+		err = tasks.add(context)
 	case "list":
 		var tasksToList Tasks
 		for _, task := range *tasks {
@@ -533,7 +568,7 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 				tasksToList = append(tasksToList, task)
 			}
 		}
-		tasks.list(tasksToList)
+		err = tasks.list(tasksToList)
 	case "archive":
 		var tasksToList Tasks
 		for _, task := range *tasks {
@@ -541,19 +576,21 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 				tasksToList = append(tasksToList, task)
 			}
 		}
-		tasks.list(tasksToList)
+		err = tasks.list(tasksToList)
 	case "modify":
-		tasks.modify(context)
+		err = tasks.modify(context)
 	case "done":
-		tasks.done(context)
+		err = tasks.done(context)
 	case "start":
-		tasks.start(context)
+		err = tasks.start(context)
 	case "stop":
-		tasks.start(context)
+		err = tasks.start(context)
 	case "query":
-		tasks.query(context)
+		err = tasks.query(context)
 	case "delete":
-		tasks.del(context)
+		err = tasks.del(context)
+	default:
+		return fmt.Errorf("an unrecognized action.")
 	}
-	return nil
+	return err
 }

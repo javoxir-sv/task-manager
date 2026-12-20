@@ -1,6 +1,9 @@
 package main
 
-import ()
+import (
+	"fmt"
+	"os"
+)
 
 func main() {
 	tasks := Tasks{}
@@ -8,7 +11,8 @@ func main() {
 	// creating a storage and reading the saved tasks
 	storage := NewStorage[Tasks]("tasks.json")
 	if err := storage.Read(&tasks); err != nil {
-		panic(err)
+		fmt.Fprintf(os.Stderr, "Error occurred: %v\n", err)
+		os.Exit(1)
 	}
 
 	// getting the arguments
@@ -16,9 +20,13 @@ func main() {
 
 	// do the action from the arguments
 	if err := tasks.Taskify(arguments); err != nil {
-		panic(err)
+		fmt.Fprintf(os.Stderr, "Error occurred: %v\n", err)
+		os.Exit(1)
 	}
 
 	// save the results
-	storage.Save(tasks)
+	if err := storage.Save(tasks); err != nil {
+		fmt.Fprintf(os.Stderr, "Error occurred: %v\n", err)
+		os.Exit(1)
+	}
 }
