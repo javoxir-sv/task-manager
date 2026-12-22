@@ -101,7 +101,7 @@ func formatDue(due string) (bool, *time.Time, error) {
 	return empty, &actualDue, nil
 }
 
-func (tasks Tasks) UpdateTask(task Task, arguments RestContext) (Task, error) {
+func (tasks Tasks) updateArguments(task Task, arguments RestContext) (Task, error) {
 	for _, arg := range arguments {
 		name := arg.Name
 		value := arg.Value
@@ -188,7 +188,7 @@ func (tasks *Tasks) add(context FullContext) error {
 		CreatedAt:   time.Now(),
 	}
 	var err error
-	task, err = tasks.UpdateTask(task, arguments)
+	task, err = tasks.updateArguments(task, arguments)
 	if err != nil {
 		return err
 	}
@@ -196,61 +196,29 @@ func (tasks *Tasks) add(context FullContext) error {
 	return nil
 }
 
-func (tasks *Tasks) del(context FullContext) error {
-	taskId := context.TaskId
-
-	idx := slices.IndexFunc(*tasks, func(t Task) bool {
-		return t.Id == taskId
-	})
-	if idx == -1 {
-		return fmt.Errorf("task %v doesn't exist.", taskId)
-	}
-
-	task := (*tasks)[idx]
-
-	var str string
-	fmt.Printf("Delete task %+v '%s'? (yes/no) ", context.TaskId, task.Description)
-	_, err := fmt.Scan(&str)
-	if err != nil {
-		return err
-	}
-	if !strings.Contains("yesYES", str) {
-		return nil
-	}
-
-	before := len(*tasks)
-	*tasks = slices.DeleteFunc(*tasks, func(t Task) bool {
-		return t.Id == taskId
-	})
-	if len(*tasks) == before {
-		return fmt.Errorf("task %v doesn't exist.", taskId)
-	}
-	return nil
-}
-
-func (tasks *Tasks) modify(context FullContext) error {
-	t := *tasks
-	taskId := context.TaskId
-
-	var tasksToModify []int
-	if taskId == -2 {
+func (tasks *Tasks) filterTasks(context FullContext) ([]int, error) {
+	var filteredIds []int
+	if context.TaskId == -2 {
 		filterName := context.FilterModify.Name
 		filterVal := context.FilterModify.Value
 
-		for idx, task := range t {
+		for _, task := range *tasks {
+			if task.Stashed {
+				continue
+			}
 			switch filterName {
 			case "project":
 				if task.Project == filterVal {
-					tasksToModify = append(tasksToModify, idx)
+					filteredIds = append(filteredIds, task.Id)
 				}
 
 			case "due":
 				empty, actualDue, err := formatDue(fmt.Sprint(filterVal))
 				if err != nil {
-					return err
+					return filteredIds, err
 				}
 				if empty {
-					return fmt.Errorf("due: please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
+					return filteredIds, fmt.Errorf("due: please pass a valid date: today | tomorrow | 12d | YYYY-MM-DD")
 				}
 
 				dueValue := formatExquisitely(time.Until(*actualDue))
@@ -260,30 +228,108 @@ func (tasks *Tasks) modify(context FullContext) error {
 					taskTil = formatExquisitely(time.Until(*task.Due))
 				}
 				if taskTil == dueValue {
-					tasksToModify = append(tasksToModify, idx)
+					filteredIds = append(filteredIds, task.Id)
 				}
 
 			case "note":
 				if task.Note == filterVal {
-					tasksToModify = append(tasksToModify, idx)
+					filteredIds = append(filteredIds, task.Id)
 				}
 			default:
-				return fmt.Errorf("argument '%s' doesnt exist.", filterName)
+				return filteredIds, fmt.Errorf("argument '%s' doesnt exist.", filterName)
 			}
 		}
-		if len(tasksToModify) == 0 {
-			return fmt.Errorf("tasks not found")
+		if len(filteredIds) == 0 {
+			return filteredIds, fmt.Errorf("tasks not found")
 		}
 	}
 
+	return filteredIds, nil
+}
+
+func (tasks *Tasks) remove(context FullContext) error {
+	t := *tasks
+	taskId := context.TaskId
+
+	tasksToDelete, err := t.filterTasks(context)
+	if err != nil {
+		return err
+	}
+
+	if taskId == -2 && len(tasksToDelete) != 0 {
+		// ask for confirmation
+		var str string
+		fmt.Printf("Delete tasks %+v? (yes/no) ", tasksToDelete)
+		_, err := fmt.Scan(&str)
+		if err != nil {
+			return err
+		}
+		if !strings.Contains("yesYES", str) {
+			return nil
+		}
+
+		// delete the tasks
+		for _, idx := range tasksToDelete {
+			*tasks = slices.DeleteFunc(*tasks, func(tt Task) bool {
+				return tt.Id == idx
+			})
+			if len(*tasks) == len(t) {
+				return fmt.Errorf("task %v doesn't exist.", taskId)
+			}
+		}
+		return nil
+	}
+
+	idx := slices.IndexFunc(t, func(t Task) bool {
+		return t.Id == taskId
+	})
+	if idx != -1 {
+		// ask for confirmation
+		var str string
+		fmt.Printf("Delete task %+v '%s'? (yes/no) ", taskId, t[idx].Description)
+		_, err := fmt.Scan(&str)
+		if err != nil {
+			return err
+		}
+		if !strings.Contains("yesYES", str) {
+			return nil
+		}
+
+		// delete the task
+		*tasks = slices.DeleteFunc(*tasks, func(tt Task) bool {
+			return tt.Id == taskId
+		})
+		if len(*tasks) == len(t) {
+			return fmt.Errorf("task %v doesn't exist.", taskId)
+		}
+		return nil
+	}
+	return fmt.Errorf("task %v doesn't exist.", taskId)
+}
+
+func (tasks *Tasks) modify(context FullContext) error {
+	t := *tasks
+	taskId := context.TaskId
+
+	tasksToModify, err := t.filterTasks(context)
+	if err != nil {
+		return err
+	}
+
 	if taskId == -2 && len(tasksToModify) != 0 {
-		for _, idx := range tasksToModify {
+		for _, currId := range tasksToModify {
+			idx := slices.IndexFunc(*tasks, func(t Task) bool {
+				return t.Id == currId
+			})
+			if idx == -1 {
+				return fmt.Errorf("task %v doesn't exist.", currId)
+			}
 			if context.Description != "" {
 				t[idx].Description = context.Description
 			}
 			if len(context.Arguments) != 0 {
 				var err error
-				t[idx], err = t.UpdateTask(t[idx], context.Arguments)
+				t[idx], err = t.updateArguments(t[idx], context.Arguments)
 				if err != nil {
 					return err
 				}
@@ -301,7 +347,7 @@ func (tasks *Tasks) modify(context FullContext) error {
 		}
 		if len(context.Arguments) != 0 {
 			var err error
-			t[idx], err = t.UpdateTask(t[idx], context.Arguments)
+			t[idx], err = t.updateArguments(t[idx], context.Arguments)
 			if err != nil {
 				return err
 			}
@@ -311,27 +357,51 @@ func (tasks *Tasks) modify(context FullContext) error {
 	return fmt.Errorf("task %v doesn't exist.", taskId)
 }
 
-func (tasks *Tasks) done(context FullContext) error {
-	fmt.Println(context.TaskId)
-	fmt.Println(context.Action)
+func (tasks *Tasks) finish(context FullContext) error {
 	t := *tasks
 	taskId := context.TaskId
-	for i, currentTask := range t {
-		if currentTask.Id == taskId {
-			now := time.Now()
-			t[i].Completed = true
-			t[i].CompletedAt = &now
-			t[i].Stashed = true
-			return nil
-		}
+
+	tasksToModify, err := t.filterTasks(context)
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("task %v doesn't exist.", taskId)
+
+	if taskId == -2 && len(tasksToModify) != 0 {
+		for _, currId := range tasksToModify {
+			idx := slices.IndexFunc(*tasks, func(t Task) bool {
+				return t.Id == currId
+			})
+			if idx == -1 {
+				return fmt.Errorf("task %v doesn't exist.", currId)
+			}
+			now := time.Now()
+			t[idx].Id = 0
+			t[idx].Completed = true
+			t[idx].CompletedAt = &now
+			t[idx].Stashed = true
+		}
+		return nil
+	}
+
+	idx := slices.IndexFunc(*tasks, func(t Task) bool {
+		return t.Id == taskId
+	})
+	if idx == -1 {
+		return fmt.Errorf("task %v doesn't exist.", taskId)
+	}
+	now := time.Now()
+	t[idx].Id = 0
+	t[idx].Completed = true
+	t[idx].CompletedAt = &now
+	t[idx].Stashed = true
+	return nil
 }
 
 func (tasks Tasks) list(tasksToList Tasks) error {
 	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
 	columnFmt := color.New(color.FgYellow).SprintfFunc()
 
+	has_completed := false
 	has_started := false
 	has_project := false
 	has_due := false
@@ -351,6 +421,9 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 		if task.Note != "" {
 			has_note = true
 		}
+		if task.CompletedAt != nil {
+			has_completed = true
+		}
 		if len(task.Tags) != 0 {
 			has_tags = true
 		}
@@ -360,6 +433,9 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 	headers := []any{"ID"}
 	if has_started {
 		headers = append(headers, "Active")
+	}
+	if has_completed {
+		headers = append(headers, "Completed")
 	}
 	headers = append(headers, "Age")
 	if has_project {
@@ -392,6 +468,10 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 			} else {
 				values = append(values, "")
 			}
+		}
+
+		if has_completed {
+			values = append(values, task.CompletedAt.Format("2006-01-02"))
 		}
 
 		age := formatExquisitely(time.Since(task.CreatedAt))
@@ -449,7 +529,7 @@ func (tasks *Tasks) query(context FullContext) error {
 	arguments := context.Arguments
 	dummyTask := Task{Description: description}
 	var err error
-	dummyTask, err = tasks.UpdateTask(dummyTask, arguments)
+	dummyTask, err = tasks.updateArguments(dummyTask, arguments)
 	if err != nil {
 		return err
 	}
@@ -543,13 +623,38 @@ func (tasks *Tasks) start(context FullContext) error {
 	t := *tasks
 	taskId := context.TaskId
 
+	tasksToModify, err := t.filterTasks(context)
+	if err != nil {
+		return err
+	}
+
+	if taskId == -2 && len(tasksToModify) != 0 {
+		for _, currId := range tasksToModify {
+			idx := slices.IndexFunc(*tasks, func(t Task) bool {
+				return t.Id == currId
+			})
+			if idx == -1 {
+				return fmt.Errorf("task %v doesn't exist.", currId)
+			}
+			if context.Action == "start" {
+				now := time.Now()
+				t[idx].StartedAt = &now
+				fmt.Println("Task", t[idx].Id, "started.")
+				continue
+			}
+
+			t[idx].StartedAt = nil
+			fmt.Println("Task", t[idx].Id, "stopped.")
+		}
+		return nil
+	}
+
 	idx := slices.IndexFunc(*tasks, func(t Task) bool {
 		return t.Id == taskId
 	})
 	if idx == -1 {
 		return fmt.Errorf("task %v doesn't exist.", taskId)
 	}
-
 	if context.Action == "start" {
 		now := time.Now()
 		t[idx].StartedAt = &now
@@ -587,7 +692,7 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 	case "modify":
 		err = tasks.modify(context)
 	case "done":
-		err = tasks.done(context)
+		err = tasks.finish(context)
 	case "start":
 		err = tasks.start(context)
 	case "stop":
@@ -595,7 +700,7 @@ func (tasks *Tasks) Taskify(context FullContext) error {
 	case "query":
 		err = tasks.query(context)
 	case "delete":
-		err = tasks.del(context)
+		err = tasks.remove(context)
 	default:
 		return fmt.Errorf("an unrecognized action")
 	}
