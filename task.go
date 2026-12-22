@@ -41,10 +41,19 @@ func formatExquisitely(d time.Duration) string {
 	d = d.Abs()
 	switch {
 	case d < 60*time.Second:
+		if isNegative {
+			return fmt.Sprintf("-%ds", int(d.Seconds()))
+		}
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	case d < time.Hour:
+		if isNegative {
+			return fmt.Sprintf("-%dm", int(d.Minutes()))
+		}
 		return fmt.Sprintf("%dm", int(d.Minutes()))
 	case d < 24*time.Hour:
+		if isNegative {
+			return fmt.Sprintf("-%dh", int(d.Hours()))
+		}
 		return fmt.Sprintf("%dh", int(d.Hours()))
 	default:
 		days := int(d / (24 * time.Hour))
