@@ -625,6 +625,11 @@ func (tasks *Tasks) query(context FullContext) error {
 		}
 	}
 
+	// if filters have no match then return 0 tasks
+	if len(noteFilter) == len(t) {
+		return tasks.list([]Task{})
+	}
+
 	return tasks.list(noteFilter)
 }
 
