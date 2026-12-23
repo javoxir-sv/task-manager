@@ -21,7 +21,7 @@ type Task struct {
 	Stashed     bool
 	Note        string
 	Project     string
-	ModifiedAt  string
+	ModifiedAt  *time.Time
 	Priority    string
 	Tags        []string
 	Urgency     *float32
@@ -128,7 +128,7 @@ func (tasks Tasks) updateArguments(task Task, arguments RestContext) (Task, erro
 			if !ok {
 				return Task{}, fmt.Errorf("value is expected to be a string.")
 			}
-			levels := []string{"L", "M", "H"}
+			levels := []string{"", "L", "M", "H"}
 			if slices.Contains(levels, priority) {
 				task.Priority = priority
 			} else {
@@ -333,6 +333,8 @@ func (tasks *Tasks) modify(context FullContext) error {
 			if idx == -1 {
 				return fmt.Errorf("task %v doesn't exist.", currId)
 			}
+			now := time.Now()
+			t[idx].ModifiedAt = &now
 			if context.Description != "" {
 				t[idx].Description = context.Description
 			}
@@ -351,6 +353,8 @@ func (tasks *Tasks) modify(context FullContext) error {
 		return t.Id == taskId
 	})
 	if idx != -1 {
+		now := time.Now()
+		t[idx].ModifiedAt = &now
 		if context.Description != "" {
 			t[idx].Description = context.Description
 		}
@@ -416,6 +420,7 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 	has_due := false
 	has_note := false
 	has_tags := false
+	has_priority := false
 
 	for _, task := range tasksToList {
 		if task.StartedAt != nil {
@@ -429,6 +434,9 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 		}
 		if task.Note != "" {
 			has_note = true
+		}
+		if task.Priority != "" {
+			has_priority = true
 		}
 		if task.CompletedAt != nil {
 			has_completed = true
@@ -459,7 +467,13 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 	if has_note {
 		headers = append(headers, "Note")
 	}
-	headers = append(headers, "Description", "Urg")
+	headers = append(headers, "Description")
+
+	if has_priority {
+		headers = append(headers, "Priority")
+	}
+
+	headers = append(headers, "Urg")
 
 	tbl := table.New(headers...)
 	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
@@ -503,7 +517,13 @@ func (tasks Tasks) list(tasksToList Tasks) error {
 		if has_note {
 			values = append(values, task.Note)
 		}
-		values = append(values, task.Description, "urg")
+
+		values = append(values, task.Description)
+		if has_priority {
+			values = append(values, task.Priority)
+		}
+
+		values = append(values, "0.0")
 
 		if len(values) != len(headers) {
 			return fmt.Errorf("headers or values are more than one another, check task.go:list()")
