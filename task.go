@@ -119,33 +119,33 @@ func (tasks Tasks) updateArguments(task Task, arguments RestContext) (Task, erro
 		case "project":
 			project, ok := value.(string)
 			if !ok {
-				return Task{}, fmt.Errorf("value is expected to be a string.")
+				return Task{}, fmt.Errorf("project: expected string, got %T", value)
 			}
 			task.Project = project
 
 		case "priority":
 			priority, ok := value.(string)
 			if !ok {
-				return Task{}, fmt.Errorf("value is expected to be a string.")
+				return Task{}, fmt.Errorf("priority: expected one of [L]ow | [M]edium | [H]igh, got %T", value)
 			}
 			levels := []string{"", "L", "M", "H"}
 			if slices.Contains(levels, priority) {
 				task.Priority = priority
 			} else {
-				return Task{}, fmt.Errorf("priority: invalid value, has to be one of those: [L]ow | [M]edium | [H]igh")
+				return Task{}, fmt.Errorf("priority: expected one of [L]ow | [M]edium | [H]igh, got %T", value)
 			}
 
 		case "note":
 			note, ok := value.(string)
 			if !ok {
-				return Task{}, fmt.Errorf("value is expected to be a string.")
+				return Task{}, fmt.Errorf("note: expected string, got %T", value)
 			}
 			task.Note = note
 
 		case "due":
 			s, ok := value.(string)
 			if !ok {
-				return Task{}, fmt.Errorf("value is expected to be a string.")
+				return Task{}, fmt.Errorf("due: expected string, got %T", value)
 			}
 			empty, actualDue, err := formatDue(s)
 			if err != nil {
@@ -158,8 +158,15 @@ func (tasks Tasks) updateArguments(task Task, arguments RestContext) (Task, erro
 			}
 
 		case "tags":
-			tags := value.([]string)
-			task.Tags = tags
+			tags, ok := value.([]string)
+			if !ok {
+				return Task{}, fmt.Errorf("tags: expected []string, got %T", value)
+			}
+			if (len(tags) == 1 || len(tags) == 0) && tags[0] == "" {
+				task.Tags = nil
+			} else {
+				task.Tags = tags
+			}
 		default:
 			return Task{}, fmt.Errorf("argument '%s' doesnt exist.", name)
 		}
@@ -629,9 +636,30 @@ func (tasks *Tasks) query(context FullContext) error {
 		}
 	}
 
+	// tags
+	var tagsFilter []Task
+	for _, task := range dueFilter {
+		if len(task.Tags) != 0 {
+			contains := false
+			for _, tagy := range dummyTask.Tags {
+				if slices.Contains(task.Tags, tagy) {
+					contains = true
+				}
+			}
+			if contains {
+				tagsFilter = append(tagsFilter, task)
+			}
+		}
+	}
+	if len(tagsFilter) == 0 {
+		for i := range dueFilter {
+			tagsFilter = append(tagsFilter, dueFilter[i])
+		}
+	}
+
 	// note
 	var noteFilter []Task
-	for _, task := range dueFilter {
+	for _, task := range tagsFilter {
 		if task.Note != "" {
 			if task.Note == dummyTask.Note {
 				noteFilter = append(noteFilter, task)
@@ -640,8 +668,8 @@ func (tasks *Tasks) query(context FullContext) error {
 	}
 
 	if len(noteFilter) == 0 {
-		for i := range dueFilter {
-			noteFilter = append(noteFilter, dueFilter[i])
+		for i := range tagsFilter {
+			noteFilter = append(noteFilter, tagsFilter[i])
 		}
 	}
 

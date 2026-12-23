@@ -27,16 +27,21 @@ func extractArguments(context []string) (RestContext, string) {
 	var arguments RestContext
 	var description string = ""
 
+	var tags []string
 	for _, word := range context {
+		if strings.Contains(word, "+") {
+			tag := strings.SplitN(word, "+", 2)[1]
+			tags = append(tags, tag)
+		}
 		if strings.Contains(word, ":") {
 			arg_val := strings.SplitN(word, ":", 2)
 			argument, value := arg_val[0], arg_val[1]
 
 			var parsedValue any = value
-
 			if argument == "tags" {
 				parsedValue = strings.Split(value, ",")
 			}
+
 			arguments = append(arguments, ArgContext{
 				Name:  argument,
 				Value: parsedValue,
@@ -45,8 +50,16 @@ func extractArguments(context []string) (RestContext, string) {
 			if description != "" {
 				description += " "
 			}
-			description += word
+			if !strings.Contains(word, "+") {
+				description += word
+			}
 		}
+	}
+	if len(tags) != 0 {
+		arguments = append(arguments, ArgContext{
+			Name:  "tags",
+			Value: tags,
+		})
 	}
 	return arguments, description
 }
